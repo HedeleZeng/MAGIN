@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "Please cite the MAGIN study below and identify the Git commit used for the MATLAB implementation."
+title: "MAGIN"
+type: software
+authors:
+  - family-names: "Zeng"
+    given-names: "Hedele"
+repository-code: "https://github.com/HedeleZeng/MAGIN"
+preferred-citation:
+  type: article
+  authors:
+    - family-names: "Zeng"
+      given-names: "Hedele"
+    - family-names: "Sano"
+      given-names: "Takanori"
+    - family-names: "Kawabe"
+      given-names: "Jun-ichi"
+    - family-names: "Matsunaga"
+      given-names: "Yukiko T."
+  title: "Spatiotemporal analysis of pericyte-induced nascent angiogenic morphogenesis dynamics and heterogeneity using microvessel-on-a-chips"
+  journal: "Cell Biomaterials"
+  volume: 2
+  issue: 1
+  start: "100216"
+  year: 2026
+  doi: "10.1016/j.celbio.2025.100216"
