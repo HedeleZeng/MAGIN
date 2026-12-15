@@ -2,7 +2,7 @@
 
 **Track a changing shape, even when its mesh gains or loses vertices.** MAGIN is a MATLAB implementation of morphology-adaptive non-rigid registration for binary masks, outlines, triangular meshes and point clouds.
 
-[Quick start](#quick-start) · [中文说明](README.zh-CN.md) · [How it works](docs/method.md) · [Validation](docs/validation.md) · [Paper](https://doi.org/10.1016/j.celbio.2025.100216)
+[Quick start](#quick-start) · [中文说明](README.zh-CN.md) · [How it works](docs/method.md) · [Function graph](#function-dependencies) · [Validation](docs/validation.md) · [Paper](https://doi.org/10.1016/j.celbio.2025.100216)
 
 ![A circle grows eight curved arms while a separate solve contracts the eight-arm shape to a circle. Dashed outlines mark the targets and gold trails follow the tips.](assets/magin.gif)
 
@@ -83,6 +83,14 @@ assertSuccess(results)
 ```
 
 For more examples, [compare mesh settings](examples/compare_settings.m), [measure 3D tracking](examples/surface_tracking.m) or [run the Zenodo validation](examples/validate_zenodo.m).
+
+## Function dependencies
+
+Follow the arrows from a caller to the functions it uses. The purple nodes show the routines [MAGIN2D](MAGIN2D.m) and [MAGIN3D](MAGIN3D.m) share to place control points and fit Gaussian fields. [MAGIN_track](MAGIN_track.m) follows vertex IDs in either solver.
+
+[![MAGIN function dependency graph with direct calls across 2D registration, 3D registration, shared Gaussian fitting and tracking.](assets/function-dependencies.png)](assets/function-dependencies.png)
+
+MATLAB identified 57 direct dependencies across 37 function files in the root and `private/`. Local functions are grouped with their files. Tests, example scripts and external dependencies are omitted.
 
 ## Research background
 

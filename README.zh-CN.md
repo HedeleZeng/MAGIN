@@ -2,7 +2,7 @@
 
 **如果网格在变形时不断分裂、减面，还能追踪同一个点吗？** MAGIN 用 MATLAB 实现形态自适应的非刚性配准。输入可以是二值图像、轮廓、三角网格或三维点云。
 
-[English](README.md) · [方法与接口](docs/method.md) · [验证数据](docs/validation.md) · [论文](https://doi.org/10.1016/j.celbio.2025.100216)
+[English](README.md) · [方法与接口](docs/method.md) · [函数依赖图](#函数依赖图) · [验证数据](docs/validation.md) · [论文](https://doi.org/10.1016/j.celbio.2025.100216)
 
 ![左侧从圆形长出八条弯曲的腕，右侧从展开的章鱼形状收缩成圆形。虚线为各自的目标，金色为腕尖轨迹。](assets/magin.gif)
 
@@ -87,6 +87,14 @@ assertSuccess(results)
 ```
 
 更多示例可查看[网格参数对照](examples/compare_settings.m)、[三维追踪](examples/surface_tracking.m)与 [Zenodo 数据验证](examples/validate_zenodo.m)。
+
+## 函数依赖图
+
+箭头从调用者指向被调用的函数。紫色部分是 [MAGIN2D](MAGIN2D.m) 和 [MAGIN3D](MAGIN3D.m) 共用的控制网格与高斯拟合函数。[MAGIN_track](MAGIN_track.m) 可以追踪两种配准结果中的顶点 ID。
+
+[![MAGIN 函数依赖图，展示二维配准、三维配准、共享高斯拟合和顶点追踪之间的直接调用关系。](assets/function-dependencies.png)](assets/function-dependencies.png)
+
+MATLAB 在根目录和 `private/` 的 37 个函数文件中识别出 57 条直接依赖。文件内的局部函数合并到所属文件，图中省略了测试、示例脚本和外部依赖。
 
 ## 研究背景
 
