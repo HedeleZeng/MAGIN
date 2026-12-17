@@ -14,7 +14,7 @@ Regression = MAGIN2D(Octopus,Circle);
 
 %% Inspect the actual steps
 printStats('Growth',Growth)
-printStats('Contraction',Regression)
+printStats('Regression',Regression)
 if showFigure
     MAGIN_viewer(Growth,Regression)
 end

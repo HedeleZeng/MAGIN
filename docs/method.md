@@ -1,6 +1,6 @@
 # How MAGIN works
 
-[Overview](../README.md) · [Comparisons](comparison.md) · [中文说明](../README.zh-CN.md)
+[Overview](../README.md) · [Comparisons](comparison.md) · [简体中文](../README.zh-CN.md) · [日本語](../README.ja.md)
 
 MAGIN stands for **morphology-adaptive Gaussian radial basis function-based iterative non-rigid registration**. From the repository root, run `addpath('matlab')`. The input order is always **source, target**. Both shapes must be in a common frame and use the same units. The solver returns the registered mesh, every accepted outer iteration, fitted controls, vertex events and endpoint associations. The [original study](https://doi.org/10.1016/j.celbio.2025.100216) used a dedicated 3D microvessel workflow. This implementation separates registration from segmentation and downstream analysis.
 
@@ -33,15 +33,15 @@ $D$ contains the requested displacements and $W$ is diagonal. [The fit](../matla
 * In [2D](../matlab/private/maginField2.m), priorities combine turning on the current and paired target contours, remaining displacement, counts of input samples in the local boundary interval, changes in requested motion and the residual of the broad fit. Dense sampling alone does not establish a sharp feature.
 * In [3D](../matlab/MAGIN3D.m), surface normal variation or local point covariance, optional region labels, match distances and accumulated correspondence weights inform refinement. Increasing the cell size enforces a control budget.
 
-## Growth and contraction in 2D
+## Growth and regression in 2D
 
 1. [Measure both contours](../matlab/private/maginMorphology.m) with uniform samples. Compute an area centroid, compactness, signed turns and radii.
 2. [Pair the boundaries](../matlab/private/maginPair.m) using a shared cyclic coordinate `u`. For a compact shape paired with a branched outline, detect recessed bases and convex tips. Each side of a branch maps to an interval between a base and its paired tip. The solver receives no tip labels or paths from the shape generator. For ordinary outlines a cyclic correlation of positions and turns estimates the phase.
 3. [Contract the two flanks](../matlab/private/maginContract.m) of each detected arm. Four regularized solves progressively penalize transverse width and smooth along the arm. The means of the contracted strips define a centerline with a local tangent and a width profile measured on the original outline. This approximation works for separable arms. It does not extract a general medial axis or a 3D skeleton.
 4. [Advance along each centerline](../matlab/private/maginGuide.m) in a moving tangent frame and compare the current mesh with the guide. The increment combines the change in the guide with feedback on the current residual. Each field fit moves the actual mesh, with backtracking if the boundary would intersect itself or reverse orientation. The last steps reduce endpoint residuals. In the cyclic fallback, the guide follows a linear continuation between paired boundary positions.
-5. [Update the mesh](../matlab/private/maginRemesh.m). Split long edges or undersampled bends at midpoints, protect branch landmarks and retire redundant vertices where contraction permits. Remove interior samples that leave the disk. Rebuild a constrained Delaunay triangulation. New boundary samples become observations for the next fit.
+5. [Update the mesh](../matlab/private/maginRemesh.m). Split long edges or undersampled bends at midpoints, protect branch landmarks and retire redundant vertices during regression. Remove interior samples that leave the disk. Rebuild a constrained Delaunay triangulation. New boundary samples become observations for the next fit.
 
-Growth and contraction are separate solves. Retraction traverses the same geometric guide in the opposite direction, but the initial mesh, feedback, splits and retirements depend on the current state. The results need not be exact inverses. Guidance supplies the direction of motion. A split adds resolution and changes subsequent fitting. The method does not assign a physical force or elapsed time to a split.
+Growth and regression are separate solves. Regression traverses the same geometric guide in the opposite direction, but the initial mesh, feedback, splits and retirements depend on the current state. The results need not be exact inverses. Guidance supplies the direction of motion. A split adds resolution and changes subsequent fitting. The method does not assign a physical force or elapsed time to a split.
 
 ### Planar controls
 
@@ -85,7 +85,7 @@ State `History{1}` is step zero. `Controls{k}` acts on `History{k}` and produces
 
 Before a vertex appears, [tracking](../matlab/MAGIN_track.m) expands its parent edges recursively through the saved events. A retired boundary point follows its `u` coordinate. A retired interior vertex follows its weighted carrier IDs. There is no measured target location for an interior point of a binary mask, so `T.Target` is undefined there. Input samples and mesh IDs use different indexing. Small differences between `Pairing.Input` and the first trajectory sample reflect boundary resampling.
 
-`MAGIN_export(G,R,'output')` writes the replay and one set of CSV files per direction. `*_boundary.csv` contains the boundary probe positions. `*_pairs.csv` links their sample numbers to input rows and endpoint associations. `*_splits.csv` and `*_retired.csv` record mesh events by global ID. Use `[T,path] = MAGIN_track(G,id)` and `writetable(path,'track.csv')` for an individual ID. Save the MATLAB result with `save` to retain every mesh.
+`MAGIN_export(G,R,'output')` writes the replay and one set of CSV files per direction, prefixed `growth_` and `regression_`. `*_boundary.csv` contains the boundary probe positions. `*_pairs.csv` links their sample numbers to input rows and endpoint associations. `*_splits.csv` and `*_retired.csv` record mesh events by global ID. Use `[T,path] = MAGIN_track(G,id)` and `writetable(path,'track.csv')` for an individual ID. Save the MATLAB result with `save` to retain every mesh.
 
 ![Adaptive Gaussian centers and a curved 2D tip trajectory compared to its chord.](../assets/trace.png)
 
@@ -144,11 +144,13 @@ The Gaussian fit is combined with local proper rigid transforms from neighborhoo
 
 For target row `j`, `S.Pairing.TargetToID(j)` selects the closest registered ID. `Initial` is its weighted source position, `Registered` its fitted position, `Target` the target sample and `Residual` their final separation. `Displacement` measures target minus initial position. `SourceInputToID` and `SourceToTarget` provide mappings from source rows. Nearest matches are many-to-one and may be ambiguous. These associations do not guarantee a bijection, material identity or a diffeomorphic flow.
 
+[MAGIN_metrics3D](../matlab/MAGIN_metrics3D.m) compares meshes or point sets to a fixed target. Use `scores = MAGIN_metrics3D(R.History,F)` to get one row per step. Hausdorff and Chamfer distances use nearest vertices in both directions. The global 3D Dice coefficient measures volume overlap for closed meshes. The [metric definitions](comparison.md#how-to-read-the-numbers) explain sampling and voxel resolution. To reuse one grid across different runs, pass the same `Bounds=[lo;hi]` and `Resolution=256`, with XYZ rows defining the grid origin and scale.
+
 [MAGIN_check3D](../matlab/MAGIN_check3D.m) reports edge pairing, Euler characteristic, minimum triangle area and minimum angle by state. With `Intersections=true` it also calls CGAL on every stored surface. [See the measured trade-offs](comparison.md).
 
 ## Function dependencies
 
-Follow the arrows from callers to callees. MATLAB identified 80 direct calls across 52 function files using `matlab.codetools.requiredFilesAndProducts` with `'toponly'`. The diagram groups local functions with their files and omits tests, examples and external code.
+Follow the arrows from callers to callees. MATLAB identified 87 direct calls across 55 function files using `matlab.codetools.requiredFilesAndProducts` with `'toponly'`. The diagram groups local functions with their files and omits tests, examples and external code.
 
 [![MATLAB dependencies for the two solvers, shared Gaussian fitting, CGAL wrapper and tracking.](../assets/function-dependencies.png)](../assets/function-dependencies.png)
 

@@ -7,7 +7,7 @@ function Results = compare_settings
 
 [Circle,Octopus] = MAGIN_shapes;
 data = {Circle,Octopus;Octopus,Circle};
-direction = ["Growth";"Contraction"];
+direction = ["Growth";"Regression"];
 setting = ["Adaptive";"Uniform";"No splits";"Fine, no splits"];
 h = max([max(Circle)-min(Circle),max(Octopus)-min(Octopus)])/43;
 rows = cell(8,1);

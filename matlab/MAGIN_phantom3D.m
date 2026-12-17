@@ -3,14 +3,18 @@ function [P,label,tips,uMaterial] = MAGIN_phantom3D(shape,t,independent)
 %   M = MAGIN_phantom3D("octopus",0);
 %   F = MAGIN_phantom3D("octopus",1,true);   % independent mesh
 %   [truth,branch,tip,u] = MAGIN_phantom3D("octopus",1);
-%   shape can also be "Y" or "bump". Only M and F enter registration.
+%   Use "mixed" for a rough octopus with four growing and four regressing
+%   arms. Other shapes are "Y" and "bump". Only M and F enter registration.
 arguments
-    shape (1,1) string {mustBeMember(shape,["octopus","Y","bump"])}
+    shape (1,1) string {mustBeMember(shape,["octopus","mixed","Y","bump"])}
     t (1,1) double {mustBeGreaterThanOrEqual(t,0),mustBeLessThanOrEqual(t,1)}
     independent (1,1) logical = false
 end
 
 phase = 0.079*independent;
+mixed = shape=="mixed";
+octopus = mixed || shape=="octopus";
+progress = t;
 switch shape
     case "bump"
         % A compact surface with one shallow bulge and no long arms.
@@ -30,7 +34,7 @@ switch shape
         segments = [18 16 18];
         if independent, segments = [26 37 21]; end
         collar = 0.044;
-    case "octopus"
+    case {"octopus","mixed"}
         n = 510+141*independent; m = 12+3*independent;
         R = 0.85; r = [0.224 0.209 0.219 0.230 0.220 0.214 0.205 0.224];
         theta = (0:7)'*pi/4;
@@ -39,6 +43,7 @@ switch shape
         L = [0.97 0.93 0.98 1.05 0.94 1.04 0.92 1.00];
         extension = [1.78 1.41 1.61 1.44 1.85 1.38 1.58 1.68];
         segments = repmat(9+17*independent,1,8);
+        if mixed, segments = repmat(17+9*independent,1,8); end
         collar = 0.020;
 end
 %% Remove the caps of a spherical hub, then seal the openings with arms.
@@ -65,13 +70,15 @@ nrm = cross(V(F(:,2),:)-V(F(:,1),:),V(F(:,3),:)-V(F(:,1),:),2);
 flip = sum(nrm.*V(F(:,1),:),2)<0;
 F(flip,[2 3]) = F(flip,[3 2]);
 
-if shape=="octopus"
+if octopus
     V(:,3) = V(:,3)+0.83*max(0,V(:,3)-0.13).^1.35;
 end
 
 %% Bias extension toward distal material and add a small unobservable twist.
 tips = zeros(nBranch,1);
 for b = 1:nBranch
+    t = progress;
+    if mixed && mod(b,2)==0, t = 1-progress; end
     u = (1:segments(b))'/segments(b);
     linear = L(b)+0.56*extension(b)*t;
     quadratic = 0.44*extension(b)*t;
@@ -84,7 +91,7 @@ for b = 1:nBranch
         s = linear*u+quadratic*u.^2;
     end
     tArc = (0:0.015:3.60)';
-    if shape=="octopus"
+    if octopus
         % Integrate changing yaw and elevation to form curved 3-D arms.
         yaw = [125 108 115 98 129 96 112 118];
         zSwing = [32 -18 29 -11 35 -14 26 -10];
@@ -113,7 +120,7 @@ for b = 1:nBranch
     n1 = interp1(tArc,N,s,'pchip');
     b1 = interp1(tArc,B,s,'pchip');
     taper = saturate((u-0.05)/0.80);
-    if shape=="octopus"
+    if octopus
         radial = 1-0.47*taper+0.07*t*sin(pi*u).^2;
         oval = 0.045*taper;
         spin = 0.15*t*taper*(-1)^b;
@@ -156,6 +163,7 @@ for b = 1:nBranch
     uMaterial(tips(b),1) = 1;
     F = [F;last circshift(last,-1) repmat(tips(b),m,1)]; %#ok<AGROW>
 end
+if mixed, V = roughen(V,F,progress); end
 if independent
     stream = RandStream('mt19937ar','Seed',127);
     p = randperm(stream,size(V,1))';
@@ -180,4 +188,17 @@ function X = sphereSamples(n,phase)
 z = (1:2:2*n-1)'/n-1;
 phi = (1:n)'*pi*(3-sqrt(5)) + phase;
 X = [sqrt(1-z.^2).*[cos(phi) sin(phi)] z];
+end
+
+function V = roughen(V,F,progress)
+% The two surface patterns vary smoothly in time. Independent tessellations
+% sample the same pattern at the same time without sharing point IDs.
+tri = cross(V(F(:,2),:)-V(F(:,1),:),V(F(:,3),:)-V(F(:,1),:),2);
+incidence = sparse(F(:),repmat((1:size(F,1))',3,1),1,size(V,1),size(F,1));
+normal = incidence*tri;
+normal = normal./vecnorm(normal,2,2);
+waves = [11 14 5;-16 6 9;6 -8 15;12 -14 -7;-8 -12 13;15 4 -15;2 19 7;18 -5 6];
+phases = [0.7 1.4 5.7 3.9 2.3 0.2 4.7 3.4]+progress*[1.1 -0.8 0.3 -1.5 1.4 -1.1 0.6 1.2];
+noise = 0.040*tanh(0.48*sum(sin(V*waves'+phases),2));
+V = V+noise.*normal;
 end

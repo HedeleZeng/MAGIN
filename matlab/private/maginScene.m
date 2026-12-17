@@ -2,7 +2,7 @@ function Scene = maginScene(Growth,Regression)
 % Shared transform for both panels. Choose tip samples by their material IDs.
 runs = {Growth,Regression};
 Scene.Runs = runs;
-Scene.Label = {'Growth','Contraction'};
+Scene.Label = {'Growth','Regression'};
 Scene.Color = {[91 232 207]/255,[255 147 110]/255};
 Scene.BG = [10 19 31]/255;
 Scene.Frames = numel(Growth.History);

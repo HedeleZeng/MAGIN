@@ -2,7 +2,7 @@
 
 [Overview](../README.md) · [How the guide works](../docs/method.md#three-dimensional-surfaces-and-point-clouds) · [Comparison](../docs/comparison.md)
 
-The [MATLAB wrapper](../matlab/MAGIN_skeleton.m) runs [mesh_contraction.cpp](mesh_contraction.cpp) as a separate process. The two demos and the small-bulge test include saved CGAL graphs in [matlab/data](../matlab/data). Build this helper to extract new graphs or check mesh self-intersections.
+The [MATLAB wrapper](../matlab/MAGIN_skeleton.m) runs [mesh_contraction.cpp](mesh_contraction.cpp) as a separate process. The three benchmark shapes and the small-bulge test include saved CGAL graphs in [matlab/data](../matlab/data). Build this helper to extract new graphs or check mesh self-intersections.
 
 ## Build from the repository root
 

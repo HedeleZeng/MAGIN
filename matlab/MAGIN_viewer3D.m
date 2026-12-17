@@ -1,7 +1,7 @@
 function fig = MAGIN_viewer3D(D,Options)
-%MAGIN_VIEWER3D Inspect the same IDs and view across two 3-D histories.
+%MAGIN_VIEWER3D Inspect the same IDs and view across 3-D histories.
 %   Space pauses or replays. Left/right step. Click the timeline to jump.
-%   Press 1 for baseline/skeleton, 2 for SH/hybrid or 3 for control points.
+%   Press 1 for tracking, 2 for SH/hybrid or 3 for control points.
 %   A/D rotate, W/S tilt, R resets the view. No registration is rerun.
 %   MAGIN_viewer3D(D,Mode="sh",GIF="harmonics.gif") exports instead.
 arguments
@@ -11,13 +11,15 @@ arguments
 end
 
 bg = [246 249 251]/255;
+mode = Options.Mode;
+[width,height] = maginViewSize3(D,mode);
 fig = figure('Name',['MAGIN 3D   |   Space  Play/pause    Arrows  Step    1  Tracking'...
     '    2  Harmonics    3  Controls    A/D  Rotate    W/S  Tilt    R  Reset view'],...
     'Visible','off','NumberTitle','off','MenuBar','none','ToolBar','none',...
-    'Units','pixels','Position',[40 40 1200 682],'Color',bg,'InvertHardcopy','off');
+    'Units','pixels','Position',[40 40 width height],'Color',bg,'InvertHardcopy','off');
 ax = axes(fig,'Position',[0 0 1 1],'Color',bg);
 k = 1; frames = numel(D.Skeleton.History);
-mode = Options.Mode; yaw = -12; tilt = 0;
+yaw = -12; tilt = 0;
 running = false;
 
 if Options.GIF~=""
@@ -38,10 +40,17 @@ if Options.GIF~=""
     return
 end
 
-movegui(fig,'center')
+fitWindow()
 set(fig,'WindowKeyPressFcn',@keypress,'WindowButtonDownFcn',@jump,'Visible','on')
 play()
 
+    function fitWindow()
+        [width,height] = maginViewSize3(D,mode);
+        screen = get(groot,'ScreenSize');
+        factor = min([1,(screen(3)-72)/width,(screen(4)-110)/height]);
+        fig.Position(3:4) = round(max(0.25,factor)*[width height]);
+        movegui(fig,'center')
+    end
     function play()
         if running, return, end
         if k==frames, k = 1; end
@@ -57,6 +66,7 @@ play()
         running = false;
     end
     function keypress(~,event)
+        before = mode;
         switch event.Key
             case 'space'
                 if running, running = false; else, play(), end
@@ -83,13 +93,14 @@ play()
             otherwise
                 return
         end
+        if mode~=before, fitWindow(), end
         maginDraw3(ax,D,k,mode,yaw,tilt)
     end
     function jump(~,~)
         xy = get(ax,'CurrentPoint');
-        if abs(xy(1,2)-640)>25 || xy(1,1)<805, return, end
+        if abs(xy(1,2)-(height-41))>25 || xy(1,1)<width-395, return, end
         running = false;
-        k = 1+round(max(0,min(1,(xy(1,1)-821)/342))*(frames-1));
+        k = 1+round(max(0,min(1,(xy(1,1)-(width-379))/342))*(frames-1));
         maginDraw3(ax,D,k,mode,yaw,tilt)
     end
 end

@@ -76,7 +76,11 @@ verifyGreaterThan(testCase,norm(D.Hybrid.RegisteredV(1:200,:)-D.Skeleton.Registe
 verifyLessThan(testCase,D.Summary.IDEnd(3),D.Summary.IDEnd(1)/2)
 verifyLessThan(testCase,D.Summary.PathRMS(3),D.Summary.PathRMS(1)/2)
 verifyLessThan(testCase,D.Summary.TipEnd(3),D.Summary.TipEnd(1)/2)
-verifyTrue(testCase,all(isnan(D.Summary.CrossingStates)))
+verifyFalse(testCase,isfield(D,'BSpline'))
+verifyTrue(testCase,all(isnan(D.Checks.Skeleton.SelfIntersection)))
+verifyEqual(testCase,D.Summary.Chamfer(1),D.Baseline.Stats.MeanDistance(end),'AbsTol',1e-12)
+verifyEqual(testCase,D.Summary.Hausdorff(3),D.Metrics.Skeleton.Hausdorff(end))
+verifyEqual(testCase,D.Summary.Dice3D(3),D.Metrics.Skeleton.Dice3D(end))
 for name = ["Baseline","SH","Skeleton","Hybrid"]
     R = D.(name);
     verifyEqual(testCase,R.Source.Vertices,D.Source.Vertices)

@@ -1,9 +1,10 @@
 % MAGIN   Morphology-adaptive non-rigid registration
 %
 % Start here
-%   MAGIN_demo       - Grow a circle into an eight-arm outline and contract it.
+%   MAGIN_demo       - Demonstrate growth and regression on planar outlines.
 %   MAGIN_demo3D     - Follow eight tips on independently sampled surfaces.
-%   MAGIN_compare3D  - Score baseline, harmonics, skeleton and hybrid runs.
+%   MAGIN_compare3D  - Score tracking and shape on synthetic surfaces.
+%   MAGIN_metrics3D  - Vertex Hausdorff and Chamfer distances and 3D Dice.
 %   MAGIN_phantom3D  - Generate an octopus, Y junction or shallow bulge.
 %
 % Registration

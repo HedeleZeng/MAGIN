@@ -14,4 +14,5 @@ Thumbs.db
 *.mp4
 *.csv
 !/docs/results/scores.csv
+!/docs/results/steps.csv
 !/docs/results/tips.csv
