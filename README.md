@@ -1,6 +1,6 @@
-# MAGIN
+# MAGIN (v2 261217)
 
-**Track the same vertices through growth and regression.** MAGIN is a MATLAB toolkit for non-rigid registration of binary masks, outlines, triangle meshes and point clouds.
+**Track the same vertices through growth and regression.** MAGIN (morphology-adaptive Gaussian radial basis function-based iterative non-rigid registration) is a MATLAB toolkit for binary masks, outlines, triangle meshes and point clouds  registration.
 
 [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [Quick start](#quick-start) · [Method](docs/method.md) · [Comparisons](docs/comparison.md) · [Function graph](assets/function-dependencies.png) · [Paper](https://doi.org/10.1016/j.celbio.2025.100216)
 
