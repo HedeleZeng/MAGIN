@@ -1,6 +1,6 @@
 function Results = compare_settings
 %COMPARE_SETTINGS Compare control placement and mesh updates, in both directions.
-%   addpath('examples')
+%   addpath('matlab','examples')
 %   Results = compare_settings;
 %   A guarded failure remains visible. The uniform control grid has a
 %   different number of sites, so these comparisons do not isolate cost.

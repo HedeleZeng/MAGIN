@@ -4,11 +4,11 @@ end
 
 function setupOnce(testCase)
 root = fileparts(fileparts(mfilename('fullpath')));
-testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'matlab')));
 end
 
 function testWatertightAndTracking(testCase)
-[R,M,F] = MAGIN_demo3D(false);
+[R,M,F] = legacySurface;
 verifyLessThan(testCase,R.Stats.MeanDistance(end),0.55*R.Stats.MeanDistance(1))
 n = size(M.Vertices,1);
 verifyLessThan(testCase,mean(vecnorm(R.RegisteredV(1:n,:)-F.Vertices,2,2)),...
@@ -40,7 +40,7 @@ order = [4:size(F.Vertices,1),1:3,4]';
 F.Vertices = F.Vertices(order,:);
 [~,ix] = ismember(F.Faces,order);
 F.Faces = ix;
-R = MAGIN3D(M,F,TargetRegion=mask,Iterations=2);
+R = MAGIN3D(M,F,TargetRegion=mask,Guidance="baseline",Iterations=2);
 verifyTrue(testCase,R.Target.Region(R.Target.InputToVertex(end)))
 verifyEqual(testCase,sum(R.Target.Region),1)
 verifyEqual(testCase,R.Pairing.TargetToID(1),R.Pairing.TargetToID(end))

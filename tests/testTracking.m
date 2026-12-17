@@ -4,7 +4,7 @@ end
 
 function setupOnce(testCase)
 root = fileparts(fileparts(mfilename('fullpath')));
-testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'matlab')));
 end
 
 function testAllPlanarIDs(testCase)
@@ -35,7 +35,7 @@ verifyEqual(testCase,P.Step,(0:R.Options.Iterations)')
 end
 
 function testSurfacePathsAndPermutedTarget(testCase)
-[R,M,F] = MAGIN_demo3D(false);
+[R,M,F] = legacySurface;
 n = size(M.Vertices,1);
 for id = n+1:size(R.RegisteredV,1)
     [T,P] = MAGIN_track(R,id);
@@ -46,7 +46,7 @@ end
 order = n:-1:1;
 F.Vertices = F.Vertices(order,:);
 F.Faces = n+1-F.Faces(:,[1 3 2]);
-Q = MAGIN3D(M,F,Iterations=8);
+Q = MAGIN3D(M,F,Guidance="baseline",Iterations=8);
 verifyEqual(testCase,Q.Stats.MeanDistance(end),R.Stats.MeanDistance(end),'AbsTol',1e-8)
 verifyEqual(testCase,Q.Pairing.Target,Q.Target.Vertices(Q.Target.InputToVertex,:))
 verifyEqual(testCase,Q.Pairing.Initial,Q.ReferenceV(Q.Pairing.TargetToID,:))
@@ -56,7 +56,7 @@ verifyLessThanOrEqual(testCase,max(Q.Stats.LocalControls),Q.Options.MaxControls)
 end
 
 function testCloudAndMixed(testCase)
-[~,M,F] = MAGIN_demo3D(false);
+[~,M,F] = legacySurface;
 for source = {M,M.Vertices}
     R = MAGIN3D(source{1},F.Vertices,Iterations=8);
     verifyLessThan(testCase,R.Stats.MeanDistance(end),R.Stats.MeanDistance(1)/3)

@@ -1,6 +1,8 @@
 # Generated data, local MATLAB state and native builds
 /output/
+/native/build/
 *.mat
+!/matlab/data/*.mat
 *.asv
 *.m~
 *.mex*
@@ -11,3 +13,5 @@ Thumbs.db
 *.log
 *.mp4
 *.csv
+!/docs/results/scores.csv
+!/docs/results/tips.csv

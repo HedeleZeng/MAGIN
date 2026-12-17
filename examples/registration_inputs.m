@@ -1,7 +1,7 @@
 %% Run from the repository root with run('examples/registration_inputs.m')
 % All shapes share a frame. No Image Processing Toolbox is required.
 root = fileparts(fileparts(mfilename('fullpath')));
-addpath(root)
+addpath(fullfile(root,'matlab'))
 [Circle,Octopus] = MAGIN_shapes;
 
 %% 1. Geometric registration from binary images

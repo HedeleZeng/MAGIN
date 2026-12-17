@@ -9,10 +9,22 @@ function R = MAGIN3D(source,target,Options)
 %   LocalPasses controls the number of refinements after each field fit.
 %   The history stores outer iterations. Inspect R.Stats before interpreting
 %   pairings. Nearest-sample matches can be many-to-one.
+%   Guidance="auto" uses a reliable CGAL branch pair or spatial matching.
+%   "baseline" keeps the original position/normal metric. "spatial" uses
+%   XYZ alone for pairing. "sh" adds local spherical harmonics to baseline.
+%   "skeleton" requests branch guidance. "hybrid" also adds harmonics.
+%   An unavailable or rejected skeleton falls back to spatial matching
+%   for auto, skeleton and hybrid. See R.Guidance.Mode and .Reason.
+%   Skeletons={S,T} reuses two MAGIN_skeleton outputs, in source-first order.
 
 arguments
     source
     target
+    Options.Guidance (1,1) string {mustBeMember(Options.Guidance,...
+        ["auto","baseline","spatial","sh","skeleton","hybrid"])} = "auto"
+    Options.Skeletons cell = {}
+    Options.Executable (1,1) string = ""
+    Options.SHWeight (1,1) double {mustBeFinite,mustBeNonnegative} = 2.5
     Options.Iterations (1,1) double {mustBeInteger,mustBePositive} = 10
     Options.SourceRegion = []
     Options.TargetRegion = []
@@ -29,6 +41,9 @@ end
 %% Read the geometry and compute the scale once in physical units
 M = maginInput3(source,Options.SourceRegion);
 F = maginInput3(target,Options.TargetRegion);
+if ~isempty(Options.Skeletons) && numel(Options.Skeletons)~=2
+    error('MAGIN:SkeletonPair','Supply both source and target skeletons.')
+end
 R.Source = M;
 V0 = M.Vertices; T = F.Vertices;
 [N,src,h] = maginGeometry3(M);
@@ -38,6 +53,26 @@ if ~isempty(M.Faces) && ~isempty(F.Faces)
     if sum(N.*NF(idx,:),'all')<0, NF = -NF; end
 end
 K = Options.Iterations;
+G = maginGuidance3(M,F,Options);
+guided = any(G.Mode==["skeleton","hybrid"]);
+useSH = any(G.Mode==["sh","hybrid"]) && Options.SHWeight>0;
+metric = struct('Normal',Options.NormalWeight,'Regions',true,'SourceSH',[],'TargetSH',[]);
+if G.Mode=="spatial"
+    metric.Normal = 0; metric.Regions = false;
+end
+if useSH
+    G.SHRadius = 3.5*h;
+    G.TargetSH = maginHarmonics3(F,G.SHRadius);
+    metric.TargetSH = Options.SHWeight*h*G.TargetSH;
+end
+if guided
+    binding = maginBind3(V0,G.Source,G.Target);
+    ancestry = speye(size(V0,1));
+    R.Binding = binding;
+    G.Path = cell(K+1,1);
+    [~,G.Path{1}] = maginGuide3(V0,binding,G.Source,G.Target,0);
+end
+if Options.Verbose, fprintf('Matching: %s  %s\n',G.Mode,G.Reason), end
 History = cell(K+1,1); Controls = cell(K,1);
 SplitList = cell(K,1);
 History{1} = snapshot(M);
@@ -49,9 +84,22 @@ for i = 1:K
     if i>1, [N,src] = maginGeometry3(M); end
 
     %% General deformation, followed by a morphology-weighted local solve
-    [D,W,feature,err] = maginMatch3(M,F,N,NF,Options.NormalWeight,src,tgt,h);
+    if useSH
+        % Freeze this step's descriptor during the inner rigid passes.
+        H = maginHarmonics3(M,G.SHRadius);
+        metric.SourceSH = Options.SHWeight*h*H;
+        if i==1, G.SourceSH = H; end
+    end
+    [D,W,feature,err] = maginMatch3(M,F,N,NF,metric,src,tgt,h);
     density = min(1,W/(2*mean(W)));
     score = min(1,0.42*feature+0.40*min(1,err/(2*h))+0.18*density);
+    if guided
+        [Q,G.Path{i+1}] = maginGuide3(V0,binding,G.Source,G.Target,i/K);
+        guide = ancestry*Q;
+        weight = ancestry*binding.Weight;
+        D = maginBlend3(V,guide,D,N,weight,h,i/K);
+        score = min(1,0.70*score+0.40*(ancestry*binding.Strain));
+    end
     extent = max(max(V)-min(V));
     maxSites = Options.MaxControls;
     [C,width] = boundedGrid(V,score,W,max(h*4,extent/5),[],ceil(maxSites/3));
@@ -90,7 +138,8 @@ for i = 1:K
     for sub = 1:Options.LocalPasses
         X = M.Vertices;
         [normals,salient] = maginGeometry3(M);
-        offset = maginMatch3(M,F,normals,NF,Options.NormalWeight,salient,tgt,h);
+        offset = maginMatch3(M,F,normals,NF,metric,salient,tgt,h);
+        if guided, offset = maginBlend3(X,guide,offset,normals,weight,h,i/K); end
         % Use most of the rigid neighborhood motion and a small data
         % term to retain detail without snapping all samples to a neighbor.
         local = maginLocal3(X,X+offset,normals,h)-X;
@@ -105,6 +154,10 @@ for i = 1:K
     budget = 2*size(V0,1)-size(V,1);
     [M,split] = maginSplit3(M,rest,h,Options.SplitFactor,budget);
     rest(split(:,3),:) = (rest(split(:,1),:)+rest(split(:,2),:))/2;
+    if guided && ~isempty(split)
+        % New IDs inherit the two parent guides, even across a branch collar.
+        ancestry = [ancestry;(ancestry(split(:,1),:)+ancestry(split(:,2),:))/2]; %#ok<AGROW>
+    end
     SplitList{i} = split;
     History{i+1} = snapshot(M);
     stats(i+1,:) = measure(M,T,size(L,1),size(split,1),alpha);
@@ -127,6 +180,7 @@ R.Pairing.SourceInputToID = M.InputToVertex;
 R.Pairing.SourceToTarget = F.FirstInput(maginNearest(T,M.Vertices(M.InputToVertex,:),1));
 R.Target = F;
 R.Options = Options;
+R.Guidance = G;
 R.History = History;
 R.Controls = Controls;
 R.SplitList = SplitList;

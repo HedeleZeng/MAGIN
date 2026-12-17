@@ -1,8 +1,8 @@
 # How MAGIN works
 
-[Overview](../README.md) · [Validation](validation.md) · [中文说明](../README.zh-CN.md)
+[Overview](../README.md) · [Comparisons](comparison.md) · [中文说明](../README.zh-CN.md)
 
-The input order is always **source, target**. Both shapes must be in a common frame and use the same units. The solver returns the registered mesh, every accepted outer iteration, fitted controls, vertex events and endpoint associations. The [original study](https://doi.org/10.1016/j.celbio.2025.100216) used a dedicated 3D microvessel workflow. This implementation separates registration from segmentation and downstream analysis.
+MAGIN stands for **morphology-adaptive Gaussian radial basis function-based iterative non-rigid registration**. From the repository root, run `addpath('matlab')`. The input order is always **source, target**. Both shapes must be in a common frame and use the same units. The solver returns the registered mesh, every accepted outer iteration, fitted controls, vertex events and endpoint associations. The [original study](https://doi.org/10.1016/j.celbio.2025.100216) used a dedicated 3D microvessel workflow. This implementation separates registration from segmentation and downstream analysis.
 
 ## Inputs
 
@@ -12,7 +12,7 @@ The input order is always **source, target**. Both shapes must be in a common fr
 | Closed 2D contour | N × 2 numeric rows | Adjacent samples follow the boundary. A repeated final point is optional. Winding is normalized to counterclockwise. |
 | Unordered 2D boundary samples | `[loop,index] = MAGIN_outline(X,'cloud')` | Dense samples on one curve. The two nearest neighbors must form a single mutual cycle. Inspect the reconstructed loop. Clutter and filled regions are unsupported. |
 | Planar mesh | `triangulation` or a struct with `Vertices` and `Faces` | One simple disk. The solver extracts its boundary and resamples the interior. Old interior vertex IDs do not transfer automatically. |
-| 3D mesh | XYZ `Vertices` and one-based triangular `Faces`, a `triangulation` or a `surfaceMesh` | Prealigned. Each point should belong to a valid triangle. Use consistent face winding. Open boundaries are allowed. |
+| 3D mesh | XYZ `Vertices` and one-based triangular `Faces`, a `triangulation` or a `surfaceMesh` | Prealigned. Each point should belong to a valid triangle. Use consistent face winding. Open surfaces use the spatial fallback in automatic mode. |
 | 3D point cloud | Finite N × 3 array or a MATLAB `pointCloud` | Prealigned with at least four distinct points. Numeric arrays avoid dependencies on point cloud classes. |
 
 The [input example](../examples/registration_inputs.m) builds masks, shuffles boundary points and reuses a planar mesh. A point cloud in 3D needs no prior ordering. Image registration here uses extracted shape boundaries. It does not optimize intensity similarity.
@@ -26,20 +26,20 @@ K_{ij} = \exp\left(-\frac{\lVert x_i-c_j\rVert^2}{2\sigma_j^2}\right),\qquad
 (K^\mathsf{T} W K + \lambda I) A = K^\mathsf{T} W D.
 $$
 
-$D$ contains the requested displacements and $W$ is diagonal. [The fit](../private/maginFit.m) accumulates the normal equations in blocks and evaluates the same Gaussian kernel at all mesh vertices. The deformation controls are distinct from mesh vertices. A new mesh vertex need not add a control site.
+$D$ contains the requested displacements and $W$ is diagonal. [The fit](../matlab/private/maginFit.m) accumulates the normal equations in blocks and evaluates the same Gaussian kernel at all mesh vertices. The deformation controls are distinct from mesh vertices. A new mesh vertex need not add a control site.
 
-[The control grid](../private/maginGrid.m) visits occupied cells only. It subdivides a cell if it contains multiple samples and the largest priority exceeds a level threshold. Each retained cell receives a center at 94% of the weighted sample centroid plus 6% of the cell center. The width depends on the local cell size. Sites are recomputed after the geometry changes.
+[The control grid](../matlab/private/maginGrid.m) visits occupied cells only. It subdivides a cell if it contains multiple samples and the largest priority exceeds a level threshold. Each retained cell receives a center at 94% of the weighted sample centroid plus 6% of the cell center. The width depends on the local cell size. Sites are recomputed after the geometry changes.
 
-* In [2D](../private/maginField2.m), priorities combine turning on the current and paired target contours, remaining displacement, counts of input samples in the local boundary interval, changes in requested motion and the residual of the broad fit. Dense sampling alone does not establish a sharp feature.
-* In [3D](../MAGIN3D.m), surface normal variation or local point covariance, optional region labels, match distances and accumulated correspondence weights inform refinement. Increasing the cell size enforces a control budget.
+* In [2D](../matlab/private/maginField2.m), priorities combine turning on the current and paired target contours, remaining displacement, counts of input samples in the local boundary interval, changes in requested motion and the residual of the broad fit. Dense sampling alone does not establish a sharp feature.
+* In [3D](../matlab/MAGIN3D.m), surface normal variation or local point covariance, optional region labels, match distances and accumulated correspondence weights inform refinement. Increasing the cell size enforces a control budget.
 
 ## Growth and contraction in 2D
 
-1. [Measure both contours](../private/maginMorphology.m) with uniform samples. Compute an area centroid, compactness, signed turns and radii.
-2. [Pair the boundaries](../private/maginPair.m) using a shared cyclic coordinate `u`. For a compact shape paired with a branched outline, detect recessed bases and convex tips. Each side of a branch maps to an interval between a base and its paired tip. The solver receives no tip labels or paths from the shape generator. For ordinary outlines a cyclic correlation of positions and turns estimates the phase.
-3. [Contract the two flanks](../private/maginContract.m) of each detected arm. Four regularized solves progressively penalize transverse width and smooth along the arm. The means of the contracted strips define a centerline with a local tangent and a width profile measured on the original outline. This approximation works for separable arms. It does not extract a general medial axis or a 3D skeleton.
-4. [Advance along each centerline](../private/maginGuide.m) in a moving tangent frame and compare the current mesh with the guide. The increment combines the change in the guide with feedback on the current residual. Each field fit moves the actual mesh, with backtracking if the boundary would intersect itself or reverse orientation. The last steps reduce endpoint residuals. In the cyclic fallback, the guide follows a linear continuation between paired boundary positions.
-5. [Update the mesh](../private/maginRemesh.m). Split long edges or undersampled bends at midpoints, protect branch landmarks and retire redundant vertices where contraction permits. Remove interior samples that leave the disk. Rebuild a constrained Delaunay triangulation. New boundary samples become observations for the next fit.
+1. [Measure both contours](../matlab/private/maginMorphology.m) with uniform samples. Compute an area centroid, compactness, signed turns and radii.
+2. [Pair the boundaries](../matlab/private/maginPair.m) using a shared cyclic coordinate `u`. For a compact shape paired with a branched outline, detect recessed bases and convex tips. Each side of a branch maps to an interval between a base and its paired tip. The solver receives no tip labels or paths from the shape generator. For ordinary outlines a cyclic correlation of positions and turns estimates the phase.
+3. [Contract the two flanks](../matlab/private/maginContract.m) of each detected arm. Four regularized solves progressively penalize transverse width and smooth along the arm. The means of the contracted strips define a centerline with a local tangent and a width profile measured on the original outline. This approximation works for separable arms. It does not extract a general medial axis or a 3D skeleton.
+4. [Advance along each centerline](../matlab/private/maginGuide.m) in a moving tangent frame and compare the current mesh with the guide. The increment combines the change in the guide with feedback on the current residual. Each field fit moves the actual mesh, with backtracking if the boundary would intersect itself or reverse orientation. The last steps reduce endpoint residuals. In the cyclic fallback, the guide follows a linear continuation between paired boundary positions.
+5. [Update the mesh](../matlab/private/maginRemesh.m). Split long edges or undersampled bends at midpoints, protect branch landmarks and retire redundant vertices where contraction permits. Remove interior samples that leave the disk. Rebuild a constrained Delaunay triangulation. New boundary samples become observations for the next fit.
 
 Growth and contraction are separate solves. Retraction traverses the same geometric guide in the opposite direction, but the initial mesh, feedback, splits and retirements depend on the current state. The results need not be exact inverses. Guidance supplies the direction of motion. A split adds resolution and changes subsequent fitting. The method does not assign a physical force or elapsed time to a split.
 
@@ -58,6 +58,10 @@ If `R.Completed` is false or `R.Stats.Progress(end)` is below one, inspect the g
 
 ## Following a vertex
 
+![An edge splits at step 33. The child inherits the two parent trajectories before it exists.](../assets/split.gif)
+
+At step 33, IDs 276 and 293 gain a child, ID 655. A hollow marker shows the position inferred from its parents before birth. A filled marker follows the actual vertex.
+
 ```matlab
 [G,R] = MAGIN_demo(false);
 child = MAGIN_detail(G);
@@ -66,7 +70,7 @@ disp([T.SourceID T.SourceWeight])
 disp(path(max(1,T.Birth-1):min(height(path),T.Birth+3),:))
 ```
 
-State `History{1}` is step zero. `Controls{k}` acts on `History{k}` and produces `History{k+1}` after remeshing. The animation shows the grid for the next update and retains the last grid at the endpoint. The statistics table reports the fit that produced each state. The first row has zero update counts.
+State `History{1}` is step zero. `Controls{k}` acts on `History{k}` and produces `History{k+1}` after remeshing. The 2D detail animation previews the next grid. The 3D controls view shows the sites used to produce the current step. The statistics table reports the fit that produced each state. The first row has zero update counts.
 
 | Value | Meaning |
 | --- | --- |
@@ -79,18 +83,57 @@ State `History{1}` is step zero. `Controls{k}` acts on `History{k}` and produces
 | `G.Pairing` and `G.BackPairing` | Source and target boundary samples paired through `u`. `InputIndex` links to the cleaned input rows when available. `Trajectory` in the forward pairing samples the evolving mesh at fixed `u`. |
 | `R.RegisteredV` and `R.RegisteredF` | Final vertex coordinates and triangular connectivity. |
 
-Before a vertex appears, [tracking](../MAGIN_track.m) expands its parent edges recursively through the saved events. A retired boundary point follows its `u` coordinate. A retired interior vertex follows its weighted carrier IDs. There is no measured target location for an interior point of a binary mask, so `T.Target` is undefined there. Input samples and mesh IDs use different indexing. Small differences between `Pairing.Input` and the first trajectory sample reflect boundary resampling.
+Before a vertex appears, [tracking](../matlab/MAGIN_track.m) expands its parent edges recursively through the saved events. A retired boundary point follows its `u` coordinate. A retired interior vertex follows its weighted carrier IDs. There is no measured target location for an interior point of a binary mask, so `T.Target` is undefined there. Input samples and mesh IDs use different indexing. Small differences between `Pairing.Input` and the first trajectory sample reflect boundary resampling.
 
 `MAGIN_export(G,R,'output')` writes the replay and one set of CSV files per direction. `*_boundary.csv` contains the boundary probe positions. `*_pairs.csv` links their sample numbers to input rows and endpoint associations. `*_splits.csv` and `*_retired.csv` record mesh events by global ID. Use `[T,path] = MAGIN_track(G,id)` and `writetable(path,'track.csv')` for an individual ID. Save the MATLAB result with `save` to retain every mesh.
 
+![Adaptive Gaussian centers and a curved 2D tip trajectory compared to its chord.](../assets/trace.png)
+
 ## Three-dimensional surfaces and point clouds
 
-[3D registration](../MAGIN3D.m) uses bidirectional closest-point votes, surface normals when both inputs have faces and optional region masks. Masks follow original input order. Duplicate positions are merged with an explicit input map. If any duplicate belongs to a region, its shared vertex retains the label. Region agreement is a proximity-gated preference. Distinct regions are not tracked as separate classes.
+1. **[Read the surfaces](../matlab/private/maginInput3.m).** Merge duplicate positions and keep input-to-vertex maps. Estimate normals, local bending and the median edge length `h` on meshes. For clouds, use nearest-neighbor spacing and local covariance.
+2. **[Extract two skeletons](../matlab/MAGIN_skeleton.m).** The [CGAL helper](../native/README.md) contracts each closed component by mean curvature flow and exports nodes, edges and original vertex associations. Keep a single usable tree on each side. [Filter branches](../matlab/private/maginBranches3.m) by length and surface support, then [pair their headings](../matlab/private/maginGuidance3.m). An unsuitable pair activates spatial matching before the first update.
+3. **[Bind the source](../matlab/private/maginBind3.m).** For each retained arm, project its associated surface vertices onto the measured centerline. Store arc position and the three components of the offset in a [parallel-transport frame](../matlab/private/maginFrame3.m). Fade the arm weight near the junction.
+4. **[Advance the guide](../matlab/private/maginGuide3.m).** Move along the longer of the two observed arcs and correct its proximal shape toward the other arm. Interpolate cross-section size from the estimated radii. An equal fraction of centerline length gives a modeling prior for correspondence. [Blend](../matlab/private/maginBlend3.m) this motion with bounded surface residuals and increase surface influence near the end. The hub receives a weak rest-position anchor.
+5. **[Refit and split](../matlab/MAGIN3D.m).** Combine geometry, residual and match weights with axial and radial strain to choose Gaussian sites. Apply the two field fits and local updates. A new ID inherits the mean guide of its parents through the same weights used for its virtual origin. The child contributes its own surface observations at the next step.
 
-The Gaussian fit is combined with local proper rigid transforms from neighborhood SVDs. On meshes, the code smooths displacements along connected edges. The [local orientation guard](../private/maginSafe3.m) projects unsafe triangle updates and backtracks if needed. It cannot exclude all self-intersections. [Shared-edge refinement](../private/maginSplit3.m) inserts one midpoint for each selected undirected edge and updates every incident triangle. The 3D implementation supports growth by refinement and has no 3D edge-collapse stage.
+### Choosing a matching mode
+
+| `Guidance` | Correspondence and motion |
+| --- | --- |
+| `"auto"` (default) | Use skeleton guidance if the two graphs pass the checks. Otherwise use `"spatial"`. |
+| `"spatial"` | Use XYZ alone for forward and reverse sample pairing. Keep the original adaptive grid, local regularization and mesh update. |
+| `"baseline"` | Original MAGIN3D position and normal metric with optional region preferences. |
+| `"sh"` | Add local spherical harmonic features to baseline matching. No skeleton needed. |
+| `"skeleton"` | Request the branch guide with baseline surface votes. Fall back to `"spatial"` if it is unavailable. |
+| `"hybrid"` | Use the same guide with SH-enhanced surface votes. A rejected guide disables both additions. |
+
+Inspect `R.Guidance.Mode` and `R.Guidance.Reason`. The [example with a small bulge](comparison.md#when-a-skeleton-is-too-short) checks the fallback against baseline MAGIN. Region masks follow original row order. Merged duplicates inherit any positive label. Region preference applies only when both labels exist and the proposed match is nearby. In spatial mode labels may still refine the control grid.
+
+### Which branches qualify?
+
+Let `R` be the largest distance from a skeleton node to its nearest mesh vertex. The corresponding node is the hub. A leaf must be farther than `1.45 R` from the hub. Outside the hub sphere, a branch needs at least three nodes, twelve supporting surface vertices, and arc length at least the larger of `0.55 R` and twice its median estimated radius. Smooth the sampled centerline before computing tangents. Reject shared distal stems, severe reversals and degenerate radii.
+
+Require at least two qualified branches, the same count in both trees and reciprocal closest headings. Each match must lie within 35° and beat its next choice by at least 10° in both directions. These conservative heuristics target one dominant junction, as in the Y and octopus. They can reject tubes, loops, multiple junctions, changed branch counts and strongly rotated shapes. No tip labels or hub coordinates come from the generator.
+
+### Local spherical harmonics
+
+[View all three bands on the octopus](comparison.md#local-spherical-harmonic-features).
+
+The [SH descriptor](../matlab/private/maginHarmonics3.m) measures angular structure **around each vertex**. Take up to 96 nearest neighbors within a common radius of `3.5 h`. The compact weight is `(1 - (distance/radius)^2)^2`, multiplied on a mesh by each neighbor's incident triangle area. Normalize the weights and project the directions onto [real spherical harmonics](https://dlmf.nist.gov/14.30) of degrees 1, 2 and 3 using [associated Legendre functions](https://www.mathworks.com/help/matlab/ref/legendre.html). Keep the coefficient norm within each degree, scaled to one for a single direction. This discards phase and does not require a global spherical parametrization.
+
+Append the three band norms, multiplied by `SHWeight * h`, to the [matching coordinates](../matlab/private/maginMatch3.m). Only XYZ differences determine the displacement vectors. Recompute source bands each outer step and hold them fixed for the inner passes. The target bands are computed once. `R.Guidance.SourceSH` and `TargetSH` expose the initial descriptors.
+
+### Safety and outputs
+
+The Gaussian fit is combined with local proper rigid transforms from neighborhood SVDs. On meshes, the code smooths displacements along connected edges. The [local orientation guard](../matlab/private/maginSafe3.m) projects unsafe triangle updates and backtracks if needed. It cannot exclude all self-intersections. [Shared-edge refinement](../matlab/private/maginSplit3.m) inserts one midpoint for each selected undirected edge and updates every incident triangle. The 3D implementation supports growth by refinement and has no 3D edge-collapse stage.
 
 | Option | Default | Effect |
 | --- | --- | --- |
+| `Guidance` | `"auto"` | Matching mode from the table above. |
+| `SHWeight` | 2.5 | Relative scale of harmonic bands in SH modes. Zero disables them. |
+| `Skeletons` | `{}` | Reuse `{S,T}` from `MAGIN_skeleton`, checked against vertices and connectivity. |
+| `Executable` | `""` | Optional absolute path to the compiled CGAL helper. |
 | `Iterations` | 10 | Outer updates retained in the history. `BestStep` is the zero-based step with smallest sampled distance. The final result always uses the last accepted state. |
 | `SourceRegion`, `TargetRegion` | empty | Binary region mask per input row. |
 | `MaxControls` | 240 | Budget for local sites. The coarse fit uses up to one third, rounded up. |
@@ -101,9 +144,17 @@ The Gaussian fit is combined with local proper rigid transforms from neighborhoo
 
 For target row `j`, `S.Pairing.TargetToID(j)` selects the closest registered ID. `Initial` is its weighted source position, `Registered` its fitted position, `Target` the target sample and `Residual` their final separation. `Displacement` measures target minus initial position. `SourceInputToID` and `SourceToTarget` provide mappings from source rows. Nearest matches are many-to-one and may be ambiguous. These associations do not guarantee a bijection, material identity or a diffeomorphic flow.
 
+[MAGIN_check3D](../matlab/MAGIN_check3D.m) reports edge pairing, Euler characteristic, minimum triangle area and minimum angle by state. With `Intersections=true` it also calls CGAL on every stored surface. [See the measured trade-offs](comparison.md).
+
+## Function dependencies
+
+Follow the arrows from callers to callees. MATLAB identified 80 direct calls across 52 function files using `matlab.codetools.requiredFilesAndProducts` with `'toponly'`. The diagram groups local functions with their files and omits tests, examples and external code.
+
+[![MATLAB dependencies for the two solvers, shared Gaussian fitting, CGAL wrapper and tracking.](../assets/function-dependencies.png)](../assets/function-dependencies.png)
+
 ## Research context
 
-The [archived MAGIN implementation](https://doi.org/10.5281/zenodo.14957740) credits Manu's [nonrigidICP](https://www.mathworks.com/matlabcentral/fileexchange/41396-nonrigidicp). The current MATLAB routines implement the generalized workflow directly. The original third-party toolboxes, experimental data and manuscript plotting scripts remain in the archive.
+The original MAGIN workflow credits Manu's [nonrigidICP](https://www.mathworks.com/matlabcentral/fileexchange/41396-nonrigidicp). This implementation adds explicit vertex ancestry, planar remeshing and optional 3D guides.
 
 * [CPD](https://arxiv.org/abs/0905.2635) models coherent point-set motion. [Adaptive hierarchical B-splines](https://doi.org/10.1201/b19241-3) also allocate local degrees of freedom during registration.
 * [LDDMM](https://www.cis.jhu.edu/~younes/LDDMM.html) optimizes time-dependent transformations. [TubULAR](https://www.nature.com/articles/s41592-023-02081-w) analyzes evolving tissue surfaces. [ERNet](https://arxiv.org/abs/2510.15800) addresses non-rigid registration over point sequences. MAGIN records solver steps between two given geometries.

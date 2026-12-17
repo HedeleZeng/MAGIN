@@ -1,108 +1,54 @@
 # MAGIN
 
-**如果网格在变形时不断分裂、减面，还能追踪同一个点吗？** MAGIN 用 MATLAB 实现形态自适应的非刚性配准。输入可以是二值图像、轮廓、三角网格或三维点云。
+**网格在生长或收缩时，原来的顶点去了哪里？** MAGIN 用 MATLAB 做形态自适应非刚性配准，支持二值图像、轮廓、三角网格和点云。
 
-[English](README.md) · [方法与接口](docs/method.md) · [函数依赖图](#函数依赖图) · [验证数据](docs/validation.md) · [论文](https://doi.org/10.1016/j.celbio.2025.100216)
+[English](README.md) · [方法与参数](docs/method.md) · [四组对照](docs/comparison.md) · [函数依赖图](assets/function-dependencies.png) · [论文](https://doi.org/10.1016/j.celbio.2025.100216)
 
-![左侧从圆形长出八条弯曲的腕，右侧从展开的章鱼形状收缩成圆形。虚线为各自的目标，金色为腕尖轨迹。](assets/magin.gif)
+![同一只三维章鱼的两次配准。左侧为基础版，右侧为骨骼引导版。金点是原始腕尖，蓝线表示移动的引导骨骼。](assets/octopus.gif)
 
-左侧从圆形出发，网格由 **493 个面增加到 1,522 个面**。右侧从展开的八腕轮廓独立求解，网格由 **1,408 个面减少到 532 个面**。两次求解各经过 64 步。金线连起每一步的腕尖位置，虚线表示目标轮廓。
+看金色的腕尖。两边的网格都接近灰色目标，但左侧有些原始腕尖留在了腕的中段。右侧沿蓝色骨骼推进，八个腕尖的平均终点误差从 **1.3031** 降至 **0.0214**。基础版的最近采样点距离反而更小，但部分腕之间出现了错误的连接。[查看章鱼与 Y 形分支的四组对照](docs/comparison.md)，包括单独使用球谐特征和与骨骼结合的结果。
 
-## 先试一次
+## 快速开始
 
-[下载压缩包](https://github.com/HedeleZeng/MAGIN/archive/refs/heads/main.zip)并解压，在 MATLAB 中进入项目根目录，运行
-
-```matlab
-MAGIN_demo
-```
-
-用**空格**暂停或重播，用 **← / →** 逐帧查看。按 **1、2、3** 切换腕尖轨迹、控制点和分支中心线。点击时间轴可以跳转。
-
-示例自己生成数据，已在 MATLAB R2025a 上验证。核心示例可用基础 MATLAB 运行。三维搜索会优先使用 `knnsearch`，缺少统计工具箱时自动采用分块计算。
-
-## 看清一次顶点分裂
-
-![左侧显示自适应控制点，中间放大网格分裂，右侧追踪新生顶点的轨迹。](assets/split.gif)
-
-第 **33** 步，连接 **276** 和 **293** 号顶点的边分裂，新顶点 **655** 出现。分裂前，空心圆表示由父节点加权推算的位置。分裂后，实心圆表示新顶点的实际位置。
-
-| 机制 | 画面里能看到什么 | 在哪里查看 |
-| --- | --- | --- |
-| **自适应控制点** | 转弯急、采样密、偏差大的位置会优先细分控制网格。每个占用单元都有一个根据样本权重调整位置的高斯中心。 | `G.Controls{k}.Fine`、`CellSize`、`Score` |
-| **网格生长与收缩** | 被拉长的边分裂，收缩中冗余的顶点逐步退出。新网格继续参与下一步求解。 | `G.SplitList{k}`、`R.CollapseList{k}` |
-| **顶点追踪** | 网格中行号可能变化，顶点 ID 保持不变。父节点权重和活跃标记说明哪些位置由模型推算。 | `MAGIN_track`、`G.Pairing.Trajectory` |
+[下载仓库](https://github.com/HedeleZeng/MAGIN/archive/refs/heads/main.zip)，解压后在 MATLAB 中进入项目根目录，运行
 
 ```matlab
-[G,R] = MAGIN_demo(false);            % 分别计算生长和收缩
-child = MAGIN_detail(G);              % 自动选出一个持续存在的新顶点
-[T,path] = MAGIN_track(G,child.ID);
-disp(path(path.Step == T.Birth,:))
-writetable(path,'track.csv')
+addpath('matlab')
+[R,M,F,D] = MAGIN_demo3D;
+[tip,path] = MAGIN_track(R,D.Tips(1));
 ```
 
-`path.Active` 为真时，该 ID 存在于当前网格。`T.SourceID` 和 `T.SourceWeight` 给出它与初始网格的关系。`T.ActiveLength` 只计算实际存在期间的路程。
+按**空格**暂停或重播，**← / →** 逐步查看。按 **1** 看追踪，**2** 看球谐对照，**3** 看控制点和新增顶点。用 **A/D** 旋转，**W/S** 改变俯仰角。
 
-![左图是控制网格，右图将逐步记录的腕尖轨迹与起终点连线对照。](assets/trace.png)
+示例自带 CGAL 提取的骨骼，下载后无需编译。已在 MATLAB R2025a 测试。给自己的网格提取骨骼时，请先[编译 CGAL 工具](native/README.md)。
 
-15 号腕尖走过的路径长 **2.064**，起终点直线距离是 **1.204**。程序从分支的两侧轮廓估计中心线，沿局部切向推进，每一步重新拟合形变场。**这里的轨迹描述求解过程。** 仅凭两个形状，无法唯一确定真实的生物运动或时间尺度。
+## 配准过程
 
-## 用自己的数据
+1. **[匹配形态](docs/method.md#three-dimensional-surfaces-and-point-clouds)**。三维网格先匹配可靠的分支，再沿中心线携带表面偏移。任一侧缺少可用骨骼时，自动用基础 MAGIN 按 XYZ 空间距离配对。
+2. **[自适应布置控制点](docs/method.md#two-scales-of-deformation)**。在弯曲明显或残差较大的区域加密高斯控制点。先拟合整体形变，再修正局部残差。
+3. **[更新网格](docs/method.md#growth-and-contraction-in-2d)**。长边分裂，二维收缩时还会移除冗余顶点。新网格参与下一次拟合。
+4. **[按 ID 追踪](docs/method.md#following-a-vertex)**。保存每次接受的位置和新增顶点的两个父 ID。轨迹记录求解过程。仅凭起点和终点无法唯一确定真实运动。
 
-两个输入应使用相同的单位和坐标系。第一个参数是源数据，第二个参数是目标数据。
+## 二维生长与收缩
 
-| 输入 | MATLAB 调用 |
-| --- | --- |
-| 两张逻辑型二值图像 | `G = MAGIN2D(movingBW,fixedBW);` |
-| 有序 XY 轮廓或二维三角网格 | `G = MAGIN2D(M,F,Iterations=64);` |
-| 稠密、近似等间距的无序边界点 | `loop = MAGIN_outline(P,'cloud');` |
-| 已粗对齐的 XYZ 点云或三角曲面 | `S = MAGIN3D(M,F);` |
+![圆形逐步展开八条弯曲的腕。右侧从八腕形状独立求解，收缩回圆形。](assets/magin.gif)
 
-二维接口处理单个无孔轮廓，会根据边界重建内部网格。图像输入需要先完成分割。三维接口可细分源曲面的共享边，纯点云输入保留原有采样。可直接运行[输入示例](examples/registration_inputs.m)。
+运行 `MAGIN_demo` 查看两个方向的独立求解。经过 64 步，左侧从 **493 面增至 1,522 面**，右侧从 **1,408 面减至 532 面**。[观察一条边的分裂和子顶点的轨迹](docs/method.md#following-a-vertex)。
 
-## 三维曲面验证
+## 使用自己的数据
 
-![源网格、目标采样和配准后的网格，橙色点为新增顶点。](assets/surface.png)
+源数据放在前面，两组数据需要使用同一坐标系和单位。
 
 ```matlab
-[S,M,F] = MAGIN_demo3D;
-j = 1;                                 % 原始目标数据中的行号
-id = S.Pairing.TargetToID(j);
-[track,xyz] = MAGIN_track(S,id);
-disp(xyz)
+G = MAGIN2D(movingMask,fixedMask);   % 逻辑掩膜或有序 XY 轮廓
+S = MAGIN3D(M,F);                    % 三角网格或 XYZ 坐标
+disp(S.Guidance.Mode)
 ```
 
-合成曲面有 1,600 个已知对应点。原始 ID 的平均对应误差从 **0.0370 降到 0.0235**，双向最近顶点平均距离降到 **0.0042**。前者衡量点跟得准不准，后者衡量两个点集贴得近不近。三维最近邻配对允许多个目标点指向同一个源 ID。
-
-[验证页](docs/validation.md)列出了三种三维输入模式和原始 Zenodo 工作区的 12 组结果，包括新版本误差较高的两组。
-
-## 导出与测试
-
-```matlab
-[G,R] = MAGIN_demo(false);
-MAGIN_export(G,R,'output')            % 动画、统计、配对、轨迹和顶点事件
-MAGIN_detail(G,[],'output/split.gif')
-MAGIN_explain(G,'output/trace.png')
-results = runtests('tests');
-assertSuccess(results)
-```
-
-更多示例可查看[网格参数对照](examples/compare_settings.m)、[三维追踪](examples/surface_tracking.m)与 [Zenodo 数据验证](examples/validate_zenodo.m)。
-
-## 函数依赖图
-
-箭头从调用者指向被调用的函数。紫色部分是 [MAGIN2D](MAGIN2D.m) 和 [MAGIN3D](MAGIN3D.m) 共用的控制网格与高斯拟合函数。[MAGIN_track](MAGIN_track.m) 可以追踪两种配准结果中的顶点 ID。
-
-[![MAGIN 函数依赖图，展示二维配准、三维配准、共享高斯拟合和顶点追踪之间的直接调用关系。](assets/function-dependencies.png)](assets/function-dependencies.png)
-
-MATLAB 在根目录和 `private/` 的 37 个函数文件中识别出 57 条直接依赖。文件内的局部函数合并到所属文件，图中省略了测试、示例脚本和外部依赖。
-
-## 研究背景
-
-MAGIN 的全称是 *Morphology-adaptive Gaussian radial basis function-based iterative non-rigid registration*。这个版本把通用配准从特定实验的分割与统计流程中独立出来，增加了二维演示、动态网格细化和逐步追踪。[Zenodo](https://doi.org/10.5281/zenodo.14957740) 保留原研究代码和样例工作区。
-
-Hedele Zeng、Takanori Sano、Jun-ichi Kawabe、Yukiko T. Matsunaga，[原始论文](https://doi.org/10.1016/j.celbio.2025.100216)，*Cell Biomaterials* 2, 100216 (2026)。报告计算结果时，请同时记录所用 Git 提交号。
+[图像与轮廓](examples/registration_inputs.m) · [点云](examples/surface_tracking.m) · [选项与输出](docs/method.md) · [运行测试](docs/comparison.md#run-the-comparison)
 
 ## 贡献者
 
-- **Hedele Zeng** — 开发了 MAGIN 方法，设计了生长、收缩和顶点追踪示例。
-- **OpenAI Codex**（AI 助手）— 协助将 MATLAB 代码通用化、制作动画并验证结果。
+**Hedele Zeng** 开发 MAGIN 并设计追踪实验。**OpenAI Codex**（AI 助手）协助通用化实现、动画制作与对照测试。
+
+引用时请注明[原始论文](https://doi.org/10.1016/j.celbio.2025.100216)和所用提交版本。

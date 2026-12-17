@@ -1,12 +1,16 @@
 function [Results,R,Path] = surface_tracking
 %SURFACE_TRACKING Test three ways to supply the same two shapes.
-%   addpath('examples')
+%   addpath('matlab','examples')
 %   [Results,R,Path] = surface_tracking;
 %   writetable(Path,'path.csv')
 %   The synthetic source and target share known IDs only for evaluation.
 %   In each solve the registration sees positions, and faces when supplied.
 
-[Mesh,M,F] = MAGIN_demo3D(false);
+M = MAGIN_phantom3D("bump",0);
+F = MAGIN_phantom3D("bump",1);
+Mesh = MAGIN3D(M,F,Iterations=8);
+assert(Mesh.Guidance.Mode=="spatial")
+disp(Mesh.Guidance.Reason)
 Cloud = MAGIN3D(M.Vertices,F.Vertices,Iterations=8);
 Mixed = MAGIN3D(M,F.Vertices,Iterations=8);
 

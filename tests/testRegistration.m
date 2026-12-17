@@ -4,7 +4,7 @@ end
 
 function setupOnce(testCase)
 root = fileparts(fileparts(mfilename('fullpath')));
-testCase.applyFixture(matlab.unittest.fixtures.PathFixture(root));
+testCase.applyFixture(matlab.unittest.fixtures.PathFixture(fullfile(root,'matlab')));
 [testCase.TestData.G,testCase.TestData.R] = MAGIN_demo(false);
 end
 

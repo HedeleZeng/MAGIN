@@ -1,13 +1,19 @@
-function [D,W,feature,err] = maginMatch3(M,F,N,NF,weight,src,tgt,h)
-% Bidirectional matches in position / normal space. Several target
+function [D,W,feature,err] = maginMatch3(M,F,N,NF,metric,src,tgt,h)
+% Bidirectional matches in the selected feature space. Several target
 % samples can vote for a single source point. Retain their total weight.
 V = M.Vertices; T = F.Vertices; n = size(V,1);
-if isempty(M.Faces) || isempty(F.Faces), weight = 0; end
-[forward,d1] = maginNearest([T weight*h*NF],[V weight*h*N],1);
-[back,d2] = maginNearest([V weight*h*N],[T weight*h*NF],1);
+X = V; Y = T;
+if metric.Normal>0 && ~isempty(M.Faces) && ~isempty(F.Faces)
+    X = [X metric.Normal*h*N]; Y = [Y metric.Normal*h*NF];
+end
+if ~isempty(metric.SourceSH)
+    X = [X metric.SourceSH]; Y = [Y metric.TargetSH];
+end
+[forward,d1] = maginNearest(Y,X,1);
+[back,d2] = maginNearest(X,Y,1);
 % Region masks are supplied in input order. A missing counterpart is
 % allowed, for example when a new protrusion appears.
-if any(M.Region) && any(F.Region)
+if metric.Regions && any(M.Region) && any(F.Region)
     a = find(M.Region); b = find(F.Region);
     [i,d] = maginNearest(T(b,:),V(a,:),1);
     valid = d<max(4*h,2*d1(a));
